@@ -11,13 +11,11 @@ class $modify(CAAlertLayer, FLAlertLayer) {
         (void)self.setHookPriority("FLAlertLayer::keyBackClicked", Priority::Replace);
     }
 
-    bool init(FLAlertLayerProtocol* p0, const char* p1, gd::string p2, const char* p3, const char* p4, float p5, bool p6, float p7, float p8) {
-        if (!FLAlertLayer::init(p0, p1, p2, p3, p4, p5, p6, p7, p8)) return false;
-
-        auto background = m_mainLayer->getChildByID("background");
-        if (!background) return true;
-
-        auto& contentSize = background->getContentSize();
+    bool init(
+        FLAlertLayerProtocol* delegate, char const* title, std::string desc,
+        char const* btn1, char const* btn2, float width, bool scroll, float height, float textScale
+    ) {
+        if (!FLAlertLayer::init(delegate, title, desc, btn1, btn2, width, scroll, height, textScale)) return false;
 
         m_fields->m_overrideBack = true;
 
@@ -26,7 +24,7 @@ class $modify(CAAlertLayer, FLAlertLayer) {
 
         auto closeButton = CCMenuItemSpriteExtra::create(closeSprite, this, menu_selector(CAAlertLayer::onCloseButton));
         closeButton->setPosition(m_buttonMenu->convertToNodeSpace(
-            CCDirector::get()->getWinSize() / 2.0f + CCSize { -contentSize.width / 2.0f + 5.0f, contentSize.height / 2.0f - 5.0f }));
+            CCDirector::get()->getWinSize() / 2.0f + CCSize { -width / 2.0f + 5.0f, m_height / 2.0f - 5.0f }));
         closeButton->setID("close-button"_spr);
         m_buttonMenu->addChild(closeButton);
 
@@ -45,28 +43,3 @@ class $modify(CAAlertLayer, FLAlertLayer) {
         else FLAlertLayer::keyBackClicked();
     }
 };
-
-#ifdef GEODE_IS_MACOS
-static_assert(GEODE_COMP_GD_VERSION == 22081, "Please update the offsets for FLAlertLayer::keyBackClicked");
-
-uintptr_t keyBackClickedAddress = base::get() + GEODE_ARM_MAC(0x4003b0) GEODE_INTEL_MAC(0x49c1b0);
-
-void keyBackClickedHook(CCKeypadDelegate* self) {
-    auto layer = base_cast<CAAlertLayer*>(self);
-    if (layer->m_fields->m_overrideBack) layer->onCloseButton(nullptr);
-    else reinterpret_cast<void(*)(CCKeypadDelegate*)>(keyBackClickedAddress)(self);
-}
-
-$execute {
-    auto hook = Hook::create(
-        reinterpret_cast<void*>(keyBackClickedAddress),
-        &keyBackClickedHook,
-        "FLAlertLayer::CCKeypadDelegate::keyBackClicked",
-        tulip::hook::TulipConvention::Default
-    );
-    hook->setPriority(Priority::Replace);
-    if (auto res = Mod::get()->claimHook(hook); res.isErr()) {
-        log::error("Failed to hook FLAlertLayer::CCKeypadDelegate::keyBackClicked: {}", res.unwrapErr());
-    }
-}
-#endif
